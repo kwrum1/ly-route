@@ -1,0 +1,77 @@
+name: public-tree-gate
+
+on:
+  push:
+    branches: [artifacts]
+  pull_request:
+    branches: [artifacts]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Enforce distribution-only / open-source tree
+        shell: bash
+        run: |
+          set -euo pipefail
+          allowed='README\.md|LICENSE|NOTICE|SECURITY\.md|\.github/workflows/oss-gate\.yml|open-source/.+'
+          bad=$(git ls-files | grep -Ev "^(${allowed})$" || true)
+          if [ -n "$bad" ]; then
+            echo "::error::blocked path(s) in public repository:"
+            printf '%s\n' "$bad"
+            echo "Only distribution docs and open-source/ components are allowed."
+            exit 1
+          fi
+          echo "path gate: ok"
+
+      - name: Require a license for open-source components
+        shell: bash
+        run: |
+          set -euo pipefail
+          if git ls-files 'open-source/**' | grep -q .; then
+            if [ ! -f LICENSE ] && [ ! -f open-source/LICENSE ]; then
+              echo "::error::open-source/ components require LICENSE or open-source/LICENSE"
+              exit 1
+            fi
+          fi
+          echo "license gate: ok"
+
+      - name: Block secrets and private material
+        shell: bash
+        run: |
+          set -euo pipefail
+          patterns='github_pat_[A-Za-z0-9_]{20,}|ghp_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|-----BEGIN (RSA |OPENSSH |EC |DSA )?PRIVATE KEY-----|xox[baprs]-[A-Za-z0-9-]{10,}'
+          if git grep -nEI "$patterns" -- . ':(exclude).github/workflows/oss-gate.yml'; then
+            echo "::error::secret-like content found; refusing public tree"
+            exit 1
+          fi
+          sensitive=$(git ls-files | grep -Ei '(^|/)(\.env|id_rsa|id_ed25519|.*\.pem|.*\.key|.*\.p12|.*\.pfx|credentials|secrets?)(\.|$|/)' || true)
+          if [ -n "$sensitive" ]; then
+            echo "::error::sensitive filename(s) in public repository:"
+            printf '%s\n' "$sensitive"
+            exit 1
+          fi
+          echo "secret gate: ok"
+
+      - name: Block source and binary artifacts outside open-source
+        shell: bash
+        run: |
+          set -euo pipefail
+          bad=$(git ls-files | grep -Ei '\.(go|rs|c|h|cc|cpp|py|sh|ts|tsx|js|jsx|java|kt|rb|php|sql|yaml|yml|toml|json|iso|img|qcow2|vmdk|tar|gz|zst|deb|so|bin|exe|dll)$' \
+            | grep -Ev '^\.github/workflows/oss-gate\.yml$' \
+            | grep -Ev '^open-source/' || true)
+          if [ -n "$bad" ]; then
+            echo "::error::source/binary file outside open-source/:"
+            printf '%s\n' "$bad"
+            exit 1
+          fi
+          echo "source/binary gate: ok"
