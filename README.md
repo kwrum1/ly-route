@@ -26,7 +26,7 @@
 
 x86-64 安装镜像支持 BIOS / UEFI。安装后浏览器访问 `https://<管理地址>/`，使用 `admin` 登录并按提示修改密码。
 
-本次发布 main 线 1.1.2，更新内置 SX 客户端 shoes 到 `0.3.8+gf993be11db16`（合并上游 `9171fb82`，含 TFO、mux batching、1MiB splice 与 QUIC initial suite 修复），并包含 1.1.1 的启动阻塞与 DHCPv4 启动空窗修复；沿用 7.3.8 / VPP 26.10 数据面基线。sx 线保持独立发布节奏。安装镜像已移除被 7.3.8 取代的 6.1 内核、旧内核模块与 APT 缓存，体积约 0.9 GB。
+本次发布 main 线 1.1.2，更新内置 SX 客户端 shoes 到 `0.3.8+gf993be11db16`（合并上游 `9171fb82`，含 TFO、mux batching、1MiB splice 与 QUIC initial suite 修复），并重新编译发布包内的 pre-NAT 代理策略插件，修复升级重启后代理流量被 NAT44 绕过的问题；同时包含 1.1.1 的启动阻塞与 DHCPv4 启动空窗修复。沿用 7.3.8 / VPP 26.10 数据面基线，sx 线保持独立发布节奏。
 
 ## 界面
 
